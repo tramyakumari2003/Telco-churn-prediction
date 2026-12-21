@@ -1,0 +1,12 @@
+{
+  "name": "Churn Prediction",
+  "nodes": [
+    {"parameters": {}, "name": "Manual Trigger", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0]},
+    {"parameters": {"jsCode": "return [{ json: {\"gender\":\"Female\",\"SeniorCitizen\":0,\"Partner\":\"Yes\",\"Dependents\":\"No\",\"tenure\":2,\"PhoneService\":\"Yes\",\"MultipleLines\":\"No\",\"InternetService\":\"Fiber optic\",\"OnlineSecurity\":\"No\",\"OnlineBackup\":\"No\",\"DeviceProtection\":\"No\",\"TechSupport\":\"No\",\"StreamingTV\":\"No\",\"StreamingMovies\":\"No\",\"Contract\":\"Month-to-month\",\"PaperlessBilling\":\"Yes\",\"PaymentMethod\":\"Electronic check\",\"MonthlyCharges\":70.35,\"TotalCharges\":151.65} }];"}, "name": "Customer", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [220, 0]},
+    {"parameters": {"method": "POST", "url": "http://127.0.0.1:8020/predict", "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify($json) }}"}, "name": "Churn API", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [440, 0]}
+  ],
+  "connections": {
+    "Manual Trigger": {"main": [[{"node": "Customer", "type": "main", "index": 0}]]},
+    "Customer": {"main": [[{"node": "Churn API", "type": "main", "index": 0}]]}
+  }
+}

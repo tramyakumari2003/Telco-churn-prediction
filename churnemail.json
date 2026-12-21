@@ -1,0 +1,221 @@
+{
+  "name": "Churn Pipeline - Daily Email Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Daily 8AM Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Manual Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\"customerName\": \"Priya\", \"customerEmail\": \"priya@example.com\", \"gender\": \"Female\", \"SeniorCitizen\": 0, \"Partner\": \"Yes\", \"Dependents\": \"No\", \"tenure\": 2, \"PhoneService\": \"Yes\", \"MultipleLines\": \"No\", \"InternetService\": \"Fiber optic\", \"OnlineSecurity\": \"No\", \"OnlineBackup\": \"No\", \"DeviceProtection\": \"No\", \"TechSupport\": \"No\", \"StreamingTV\": \"No\", \"StreamingMovies\": \"No\", \"Contract\": \"Month-to-month\", \"PaperlessBilling\": \"Yes\", \"PaymentMethod\": \"Electronic check\", \"MonthlyCharges\": 70.35, \"TotalCharges\": 151.65}, {\"customerName\": \"Arun\", \"customerEmail\": \"arun@example.com\", \"gender\": \"Male\", \"SeniorCitizen\": 0, \"Partner\": \"Yes\", \"Dependents\": \"Yes\", \"tenure\": 60, \"PhoneService\": \"Yes\", \"MultipleLines\": \"No\", \"InternetService\": \"DSL\", \"OnlineSecurity\": \"Yes\", \"OnlineBackup\": \"No\", \"DeviceProtection\": \"No\", \"TechSupport\": \"Yes\", \"StreamingTV\": \"No\", \"StreamingMovies\": \"No\", \"Contract\": \"Two year\", \"PaperlessBilling\": \"No\", \"PaymentMethod\": \"Credit card (automatic)\", \"MonthlyCharges\": 55, \"TotalCharges\": 3300}, {\"customerName\": \"Meena\", \"customerEmail\": \"meena@example.com\", \"gender\": \"Female\", \"SeniorCitizen\": 0, \"Partner\": \"Yes\", \"Dependents\": \"No\", \"tenure\": 30, \"PhoneService\": \"Yes\", \"MultipleLines\": \"No\", \"InternetService\": \"DSL\", \"OnlineSecurity\": \"Yes\", \"OnlineBackup\": \"No\", \"DeviceProtection\": \"No\", \"TechSupport\": \"Yes\", \"StreamingTV\": \"No\", \"StreamingMovies\": \"No\", \"Contract\": \"One year\", \"PaperlessBilling\": \"Yes\", \"PaymentMethod\": \"Bank transfer (automatic)\", \"MonthlyCharges\": 60, \"TotalCharges\": 1800}, {\"customerName\": \"Karthik\", \"customerEmail\": \"karthik@example.com\", \"gender\": \"Male\", \"SeniorCitizen\": 1, \"Partner\": \"No\", \"Dependents\": \"No\", \"tenure\": 5, \"PhoneService\": \"Yes\", \"MultipleLines\": \"No\", \"InternetService\": \"Fiber optic\", \"OnlineSecurity\": \"No\", \"OnlineBackup\": \"No\", \"DeviceProtection\": \"No\", \"TechSupport\": \"No\", \"StreamingTV\": \"Yes\", \"StreamingMovies\": \"Yes\", \"Contract\": \"Month-to-month\", \"PaperlessBilling\": \"Yes\", \"PaymentMethod\": \"Electronic check\", \"MonthlyCharges\": 95.5, \"TotalCharges\": 477.5}].map(c => ({ json: c }));"
+      },
+      "name": "Get Customers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8020/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "name": "Churn API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { ...$('Get Customers').item.json, ...$json } };"
+      },
+      "name": "Combine Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.churn_probability }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "High Risk?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "YOUR_EMAIL@gmail.com",
+        "toEmail": "YOUR_EMAIL@gmail.com",
+        "subject": "=We value you, {{ $json.customerName }} - a special offer inside",
+        "emailFormat": "text",
+        "text": "=Hi {{ $json.customerName }},\n\nWe noticed you may be thinking about leaving us, and we would love to keep you. As a thank-you, enjoy 20% off your next 3 months.\n\nReply to this email or call our support team and we will set it up right away.\n\n(Internal note: churn risk {{ $json.churn_probability }}% - sent to {{ $json.customerEmail }} in production)\n\nThe Customer Care Team",
+        "options": {}
+      },
+      "name": "Send Retention Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2",
+              "name": "log",
+              "value": "=Low risk: {{ $json.customerName }} ({{ $json.churn_probability }}%) - logged, no action",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Log Low Risk",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 8AM Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Get Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customers": {
+      "main": [
+        [
+          {
+            "node": "Churn API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Churn API": {
+      "main": [
+        [
+          {
+            "node": "Combine Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Result": {
+      "main": [
+        [
+          {
+            "node": "High Risk?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Risk?": {
+      "main": [
+        [
+          {
+            "node": "Send Retention Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Low Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
